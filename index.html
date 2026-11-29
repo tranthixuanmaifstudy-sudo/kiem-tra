@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiểm tra online · Xin chào</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap&subset=vietnamese" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="notebook">
+    <div class="page">
+      <p class="tag">✦ KIỂM TRA KẾT NỐI ✦</p>
+      <h1>Xin chào!</h1>
+      <p class="lead">Trang này chỉ để thử: giao diện đã chạy, và có gọi được API (Apps Script + Google Sheet) hay chưa.</p>
+
+      <ol class="checks">
+        <li id="c-page"><span class="dot"></span>Trang đã tải và JavaScript đang chạy</li>
+        <li id="c-config"><span class="dot"></span>Đã dán link API vào <code>config.js</code></li>
+        <li id="c-api"><span class="dot"></span>Gọi được API</li>
+        <li id="c-sheet"><span class="dot"></span>API mở được Google Sheet</li>
+      </ol>
+
+      <button id="btn-ping" class="btn">Gọi thử API</button>
+
+      <div id="result" class="result" hidden></div>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
