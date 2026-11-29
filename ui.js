@@ -54,6 +54,12 @@ const UI = {
     return thu + ', ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
   },
 
+  /** Ô nhập nhiều dòng tự cao theo nội dung. */
+  autoGrow(ta) {
+    ta.style.height = 'auto';
+    ta.style.height = (ta.scrollHeight + 2) + 'px';
+  },
+
   async copy(text) {
     try {
       await navigator.clipboard.writeText(text);

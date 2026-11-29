@@ -19,7 +19,34 @@ const TABS = {
   ]
 };
 
+const App = {
+  lastHash: location.hash,
+  skipNext: false,
+  /** Đổi link trên thanh địa chỉ mà không vẽ lại trang. */
+  silentHash(h) {
+    if (location.hash === h) return;
+    App.skipNext = true;
+    App.lastHash = h;
+    location.hash = h;
+  }
+};
+
+window.addEventListener('beforeunload', function (e) {
+  if (window.Teacher && Teacher.dirty) { e.preventDefault(); e.returnValue = ''; }
+});
+
 function router() {
+  if (App.skipNext) { App.skipNext = false; return; }
+  if (window.Teacher && Teacher.dirty && location.hash !== App.lastHash) {
+    if (!confirm('Bộ đề có thay đổi CHƯA LƯU. Rời trang và bỏ thay đổi?')) {
+      App.skipNext = true;
+      location.hash = App.lastHash;
+      return;
+    }
+    Teacher.dirty = false;
+  }
+  App.lastHash = location.hash;
+
   const hash = location.hash || '#/';
   const parts = hash.replace(/^#\/?/, '').split('/');
   const page = parts[0] || '';
@@ -32,7 +59,7 @@ function router() {
 
   const tabs = TABS[user.role] || [];
   const tabId = tabs.some(function (t) { return t.id === page; }) ? page : tabs[0].id;
-  renderShell(user, tabs, tabId);
+  renderShell(user, tabs, tabId, tabId === page ? parts[1] : '');
 }
 
 window.addEventListener('hashchange', router);
@@ -90,7 +117,7 @@ function renderLogin() {
 
 /* ---------------- Khung trang chủ (cuốn sổ + tab bên phải) ---------------- */
 
-function renderShell(user, tabs, tabId) {
+function renderShell(user, tabs, tabId, sub) {
   const roleText = user.role === 'teacher' ? 'GIÁO VIÊN' : 'HỌC SINH';
   const tab = tabs.find(function (t) { return t.id === tabId; });
 
@@ -129,6 +156,7 @@ function renderShell(user, tabs, tabId) {
   const box = UI.$('#tab-content');
   if (tabId === 'tai-khoan') return renderAccountTab(box, user);
   if (tabId === 'hoc-sinh' && user.role === 'teacher') return Teacher.renderStudents(box);
+  if (tabId === 'bo-de' && user.role === 'teacher') return Teacher.renderExams(box, decodeURIComponent(sub || ''));
   renderComingSoon(box, tabId);
 }
 
