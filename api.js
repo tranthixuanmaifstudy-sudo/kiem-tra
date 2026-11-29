@@ -55,3 +55,42 @@ const Api = {
     return r;
   }
 };
+
+/* ---------------- Ảnh riêng tư: tải qua API, lưu tạm trong bộ nhớ ---------------- */
+
+const Images = {
+  cache: {},
+  pending: {},
+
+  /** Trả về địa chỉ ảnh (data URL) cho một mã ảnh Drive. */
+  url(fileId) {
+    if (Images.cache[fileId]) return Promise.resolve(Images.cache[fileId]);
+    if (Images.pending[fileId]) return Images.pending[fileId];
+    Images.pending[fileId] = Api.call('getImage', { fileId: fileId }).then(function (r) {
+      delete Images.pending[fileId];
+      if (!r.ok) throw new Error(r.error);
+      const u = 'data:' + r.data.mime + ';base64,' + r.data.data;
+      Images.cache[fileId] = u;
+      return u;
+    }, function (e) { delete Images.pending[fileId]; throw e; });
+    return Images.pending[fileId];
+  },
+
+  /** Nạp mọi <img data-fid="..."> chưa có ảnh bên trong vùng root. */
+  hydrate(root) {
+    Array.from((root || document).querySelectorAll('img[data-fid]')).forEach(function (img) {
+      if (img.getAttribute('src')) return;
+      const fid = img.getAttribute('data-fid');
+      if (Images.cache[fid]) { img.src = Images.cache[fid]; return; }
+      img.closest('.thumb, .q-figure') && img.closest('.thumb, .q-figure').classList.add('is-loading');
+      Images.url(fid).then(function (u) {
+        img.src = u;
+      }).catch(function () {
+        img.alt = 'Không tải được ảnh';
+      }).finally(function () {
+        const box = img.closest('.thumb, .q-figure');
+        if (box) box.classList.remove('is-loading');
+      });
+    });
+  }
+};

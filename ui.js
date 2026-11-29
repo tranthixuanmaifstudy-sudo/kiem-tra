@@ -54,6 +54,58 @@ const UI = {
     return thu + ', ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
   },
 
+  /**
+   * Thu nhỏ ảnh trước khi tải lên (cạnh dài tối đa maxSide px).
+   * Trả về { mime, data (base64, không kèm tiền tố), dataUrl }.
+   */
+  compressImage(file, maxSide, quality) {
+    maxSide = maxSide || 1600;
+    quality = quality || 0.85;
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('File không phải ảnh.'));
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('Không đọc được file ảnh.')); };
+      reader.onload = function () {
+        const original = reader.result;
+        const img = new Image();
+        img.onerror = function () { reject(new Error('Trình duyệt không mở được ảnh này (thử ảnh JPG/PNG).')); };
+        img.onload = function () {
+          const w = img.naturalWidth, h = img.naturalHeight;
+          const scale = Math.min(1, maxSide / Math.max(w, h));
+          // Ảnh nhỏ sẵn (PNG chụp màn hình, JPG) thì giữ nguyên để chữ sắc nét
+          if (scale === 1 && file.size <= 700 * 1024 && /^image\/(png|jpeg)$/.test(file.type)) {
+            return resolve({ mime: file.type, data: original.split(',')[1], dataUrl: original });
+          }
+          const c = document.createElement('canvas');
+          c.width = Math.round(w * scale);
+          c.height = Math.round(h * scale);
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const out = c.toDataURL('image/jpeg', quality);
+          resolve({ mime: 'image/jpeg', data: out.split(',')[1], dataUrl: out });
+        };
+        img.src = original;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  /** Xem ảnh phóng to (bấm ra ngoài hoặc Esc để đóng). */
+  lightbox(src) {
+    if (!src) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'lightbox';
+    wrap.innerHTML = '<img alt="Ảnh phóng to"><button class="lightbox-close" aria-label="Đóng">✕</button>';
+    wrap.querySelector('img').src = src;
+    function close() { wrap.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    wrap.addEventListener('click', function (e) { if (e.target !== wrap.querySelector('img')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+  },
+
   /** Ô nhập nhiều dòng tự cao theo nội dung. */
   autoGrow(ta) {
     ta.style.height = 'auto';

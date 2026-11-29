@@ -570,3 +570,47 @@ code {
   .q-tools { margin-left: 0; }
   .save-bar .btn { width: 100%; }
 }
+
+/* ---------------- Nhóm 4b — ảnh câu hỏi ---------------- */
+
+.q-images { display: flex; flex-wrap: wrap; gap: 10px; }
+.thumb {
+  position: relative;
+  width: 112px; height: 112px;
+  border: 1.5px solid var(--line); border-radius: 12px;
+  background: var(--cream);
+  overflow: hidden;
+  display: grid; place-items: center;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+.thumb.is-loading { background: repeating-linear-gradient(45deg, var(--cream) 0 10px, #F3EBDD 10px 20px); }
+.thumb.is-loading span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.thumb-del {
+  position: absolute; top: 4px; right: 4px;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: rgba(255, 255, 255, .92); border: 1.5px solid var(--ink);
+  font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.thumb--add {
+  cursor: pointer;
+  border: 2px dashed #BDB5A6;
+  color: var(--teal-dark); font-weight: 700; font-size: 14px;
+}
+.thumb--add:hover { border-color: var(--teal); background: #F0FAFB; }
+
+.lightbox {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(20, 20, 20, .82);
+  display: grid; place-items: center;
+  padding: 20px;
+}
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 10px; background: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+.lightbox-close {
+  position: absolute; top: 14px; right: 14px;
+  width: 42px; height: 42px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--ink); font-size: 18px; font-weight: 700; cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .thumb { width: 92px; height: 92px; }
+}

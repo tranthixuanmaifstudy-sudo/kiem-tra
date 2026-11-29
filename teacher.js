@@ -252,7 +252,8 @@ Teacher.newQuestion = function (type) {
     text: '',
     options: type === 'mc' ? ['', '', '', ''] : [],
     answer: type === 'mc' ? null : '',
-    points: 1
+    points: 1,
+    images: []
   };
 };
 
@@ -408,7 +409,8 @@ Teacher.renderQuestions = function () {
           '<button class="icon-btn icon-btn--danger" data-delq title="Xóa câu">✕</button>' +
         '</span>' +
       '</div>' +
-      '<textarea data-text rows="2" placeholder="Nội dung câu hỏi…">' + UI.esc(q.text) + '</textarea>' +
+      '<textarea data-text rows="2" placeholder="Nội dung câu hỏi… (có thể dán ảnh chụp màn hình bằng Cmd+V)">' + UI.esc(q.text) + '</textarea>' +
+      Teacher.imagesHtml(q) +
       body +
     '</div>';
   }).join('');
@@ -473,18 +475,85 @@ Teacher.renderQuestions = function () {
       const inputs = UI.$$('.q-card[data-i="' + i + '"] .opt-input');
       inputs[inputs.length - 1].focus();
     });
+    // Ảnh: chọn file, dán từ bộ nhớ tạm, xóa, phóng to
+    card.querySelector('[data-upload]').addEventListener('change', function () {
+      Teacher.uploadImages(q, Array.from(this.files));
+      this.value = '';
+    });
+    ta.addEventListener('paste', function (e) {
+      const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+      const files = items.filter(function (it) { return it.kind === 'file' && /^image\//.test(it.type); })
+                         .map(function (it) { return it.getAsFile(); });
+      if (files.length) { e.preventDefault(); Teacher.uploadImages(q, files); }
+    });
+    card.querySelectorAll('[data-delimg]').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        q.images.splice(Number(b.getAttribute('data-delimg')), 1);
+        dirty();
+        Teacher.renderQuestions();
+      });
+    });
+    card.querySelectorAll('.thumb img').forEach(function (img) {
+      img.addEventListener('click', function () { UI.lightbox(img.src); });
+    });
+
     const sh = card.querySelector('[data-short]');
     if (sh) sh.addEventListener('input', function () { q.answer = this.value; dirty(); });
   });
 
   if (!qs.length) list.innerHTML = '<div class="empty"><p class="muted">Chưa có câu hỏi. Thêm câu bằng các nút bên dưới.</p></div>';
+  Images.hydrate(list);
   Teacher.updateTotal();
+};
+
+Teacher.imagesHtml = function (q) {
+  q.images = q.images || [];
+  const thumbs = q.images.map(function (fid, j) {
+    return '<div class="thumb"><img data-fid="' + UI.esc(fid) + '" alt="Ảnh ' + (j + 1) + '">' +
+      '<button class="thumb-del" data-delimg="' + j + '" title="Bỏ ảnh">✕</button></div>';
+  }).join('');
+  const loading = new Array(q._uploading || 0).fill('<div class="thumb is-loading"><span>Đang tải…</span></div>').join('');
+  const canAdd = q.images.length + (q._uploading || 0) < 5;
+  return '<div class="q-images">' + thumbs + loading +
+    (canAdd ? '<label class="thumb thumb--add"><input type="file" accept="image/*" multiple data-upload hidden><span>＋ Ảnh</span></label>' :
+              '<input type="file" data-upload hidden>') +
+    '</div>';
+};
+
+/** Thu nhỏ rồi tải từng ảnh lên Drive, gắn mã ảnh vào câu hỏi. */
+Teacher.uploadImages = async function (q, files) {
+  const room = 5 - q.images.length - (q._uploading || 0);
+  if (room <= 0) return UI.toast('Mỗi câu tối đa 5 ảnh.', 'fail');
+  if (files.length > room) UI.toast('Chỉ thêm được ' + room + ' ảnh nữa cho câu này.', 'fail');
+  files = files.slice(0, room);
+
+  q._uploading = (q._uploading || 0) + files.length;
+  Teacher.renderQuestions();
+
+  for (const f of files) {
+    try {
+      const img = await UI.compressImage(f);
+      const r = await Api.call('uploadQuestionImage', { mime: img.mime, data: img.data });
+      if (!r.ok) throw new Error(r.error);
+      Images.cache[r.data.fileId] = img.dataUrl;
+      q.images.push(r.data.fileId);
+      Teacher.dirty = true;
+    } catch (e) {
+      UI.toast('Lỗi tải ảnh: ' + e.message, 'fail');
+    }
+    q._uploading -= 1;
+    if (UI.$('#q-list')) Teacher.renderQuestions();
+  }
 };
 
 Teacher.saveExam = async function () {
   const msg = UI.$('#ed-msg');
   msg.textContent = '';
   const ed = Teacher.ed;
+  if (ed.questions.some(function (q) { return q._uploading > 0; })) {
+    return UI.toast('Đợi ảnh tải lên xong rồi hãy lưu nhé.', 'fail');
+  }
   const done = UI.busy(UI.$('#ed-save'), 'Đang lưu…');
   const r = await Api.call('saveExam', { exam: ed.exam, questions: ed.questions });
   done();
