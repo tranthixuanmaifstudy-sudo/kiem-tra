@@ -106,6 +106,34 @@ const UI = {
     document.body.appendChild(wrap);
   },
 
+  /**
+   * Hộp thoại xác nhận (không dùng confirm() của trình duyệt vì nó làm dừng đồng hồ).
+   * Trả về Promise<true|false>.
+   */
+  modal(opts) {
+    return new Promise(function (resolve) {
+      const wrap = document.createElement('div');
+      wrap.className = 'modal-wrap';
+      wrap.innerHTML =
+        '<div class="modal" role="dialog" aria-modal="true">' +
+          '<h3 class="modal-title">' + UI.esc(opts.title || '') + '</h3>' +
+          '<div class="modal-body">' + (opts.html || '') + '</div>' +
+          '<div class="modal-actions">' +
+            '<button class="btn btn--ghost" data-no>' + UI.esc(opts.cancelText || 'Hủy') + '</button>' +
+            '<button class="btn btn--pink" data-yes>' + UI.esc(opts.okText || 'Đồng ý') + '</button>' +
+          '</div>' +
+        '</div>';
+      function done(v) { wrap.remove(); document.removeEventListener('keydown', onKey); resolve(v); }
+      function onKey(e) { if (e.key === 'Escape') done(false); }
+      wrap.querySelector('[data-yes]').addEventListener('click', function () { done(true); });
+      wrap.querySelector('[data-no]').addEventListener('click', function () { done(false); });
+      wrap.addEventListener('click', function (e) { if (e.target === wrap) done(false); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(wrap);
+      wrap.querySelector('[data-yes]').focus();
+    });
+  },
+
   /** Ô nhập nhiều dòng tự cao theo nội dung. */
   autoGrow(ta) {
     ta.style.height = 'auto';

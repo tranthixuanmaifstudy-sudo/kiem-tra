@@ -51,6 +51,14 @@ function router() {
   const parts = hash.replace(/^#\/?/, '').split('/');
   const page = parts[0] || '';
 
+  if (page === 'lam-bai') {
+    const u = Session.user();
+    if (!u) { location.hash = '#/dang-nhap'; return; }
+    if (u.role !== 'student') { location.hash = '#/'; return; }
+    return Exam.open(decodeURIComponent(parts[1] || ''));
+  }
+  Exam.close();
+
   if (page === 'chan-doan') return renderDiagnostic();
   if (page === 'dang-nhap') return Session.get() ? (location.hash = '#/') : renderLogin();
 
@@ -157,6 +165,7 @@ function renderShell(user, tabs, tabId, sub) {
   if (tabId === 'tai-khoan') return renderAccountTab(box, user);
   if (tabId === 'hoc-sinh' && user.role === 'teacher') return Teacher.renderStudents(box);
   if (tabId === 'bo-de' && user.role === 'teacher') return Teacher.renderExams(box, decodeURIComponent(sub || ''));
+  if (tabId === 'bai-kiem-tra' && user.role === 'student') return Student.renderExams(box);
   renderComingSoon(box, tabId);
 }
 
