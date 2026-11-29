@@ -365,3 +365,85 @@ code {
   .page { padding: 20px 16px; }
   .section-title { font-size: 24px; }
 }
+
+/* ============================================================
+   NHÓM 3 — Danh sách, thẻ dòng, thẻ tài khoản
+   ============================================================ */
+
+.stack { display: flex; flex-direction: column; gap: 22px; }
+.card--wide { max-width: none; }
+
+.form--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.field small { font-weight: 400; }
+.field--end { justify-content: flex-end; }
+
+.list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.list-head .card-title { margin-bottom: 10px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+
+.row-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "av main pill" "av actions actions";
+  gap: 6px 12px;
+  align-items: center;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+}
+.row-card.is-off { background: #F4F1EC; }
+.row-card.is-off .row-title { color: var(--muted); text-decoration: line-through; }
+.mini-avatar {
+  grid-area: av;
+  width: 44px; height: 44px; display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 800; font-size: 22px;
+  background: var(--baby); border: 2px solid var(--ink); border-radius: 12px;
+}
+.row-card:nth-child(3n+2) .mini-avatar { background: var(--butter); }
+.row-card:nth-child(3n+3) .mini-avatar { background: var(--mint); }
+.row-main { grid-area: main; min-width: 0; }
+.row-main p { margin: 0; }
+.row-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-card .pill { grid-area: pill; }
+.row-actions { grid-area: actions; display: flex; flex-wrap: wrap; gap: 8px; }
+.row-actions .btn { box-shadow: none; border-width: 1.5px; padding: 6px 12px; font-size: 13px; }
+
+.pill {
+  display: inline-block; white-space: nowrap;
+  padding: 3px 10px; border-radius: 99px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  border: 1.5px solid var(--ink);
+}
+.pill--ok { background: var(--mint); }
+.pill--off { background: #E4E0D8; color: var(--muted); border-color: #B8B2A7; }
+
+.cred {
+  margin-top: 14px;
+  padding: 16px;
+  background: var(--butter);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--hard);
+}
+.cred-title { margin: 0 0 8px; font-weight: 700; }
+.cred-text {
+  margin: 0 0 8px;
+  padding: 12px;
+  background: var(--paper);
+  border: 1.5px dashed #B8B2A7;
+  border-radius: 10px;
+  font-family: var(--font-mono); font-size: 13px;
+  white-space: pre-wrap; word-break: break-word;
+}
+.cred-actions { display: flex; gap: 8px; }
+
+@media (max-width: 560px) {
+  .row-card { grid-template-areas: "av main" "pill pill" "actions actions"; grid-template-columns: auto 1fr; }
+  .row-card .pill { justify-self: start; }
+}

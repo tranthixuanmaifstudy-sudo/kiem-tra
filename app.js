@@ -128,6 +128,7 @@ function renderShell(user, tabs, tabId) {
 
   const box = UI.$('#tab-content');
   if (tabId === 'tai-khoan') return renderAccountTab(box, user);
+  if (tabId === 'hoc-sinh' && user.role === 'teacher') return Teacher.renderStudents(box);
   renderComingSoon(box, tabId);
 }
 
