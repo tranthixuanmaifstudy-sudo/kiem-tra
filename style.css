@@ -803,3 +803,93 @@ body.is-exam #app > .book { margin: 28px auto; }
   .palette-grid { grid-template-columns: repeat(6, 1fr); }
   .time-alert { top: 110px; }
 }
+
+/* ============================================================
+   NHÓM 7 — Chấm bài & kết quả
+   ============================================================ */
+
+.row-link { text-decoration: none; color: inherit; transition: transform .1s, box-shadow .1s; }
+a.row-link:hover { transform: translateY(-1px); box-shadow: 3px 3px 0 var(--ink); border-color: var(--ink); }
+
+.grade-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.grade-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.grade-who p { margin: 0; }
+.warn-box { margin-top: 12px; padding: 10px 14px; border: 1.5px dashed #CFC8BB; border-radius: 12px; background: var(--paper); }
+
+.score-chip {
+  display: inline-flex; align-items: baseline; gap: 1px;
+  padding: 4px 12px;
+  font-family: var(--font-display); font-weight: 800; font-size: 20px; line-height: 1.1;
+  background: var(--butter); border: 2px solid var(--ink); border-radius: 12px;
+}
+.score-chip small { font-family: var(--font-body); font-weight: 600; font-size: 12px; color: var(--muted); }
+.score-chip.is-full { background: var(--mint); }
+.score-chip.is-zero { background: var(--red-bg); }
+.q-head .score-chip { margin-left: auto; font-size: 17px; }
+
+.thumb--lg { width: 160px; height: 120px; }
+.thumb--essay { width: 220px; height: 280px; }
+.thumb--essay img, .thumb--lg img { object-fit: contain; background: #fff; }
+
+.rv-answer { padding: 12px; background: var(--cream); border-radius: 12px; border: 1.5px solid var(--line); }
+.rv-choices { display: flex; flex-direction: column; gap: 6px; }
+.rv-choice {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper);
+}
+.rv-choice .choice-letter { width: 28px; height: 28px; font-size: 13px; }
+.rv-choice.is-correct { border-color: #2F7D3B; background: #E7F6E9; }
+.rv-choice.is-correct .choice-letter { background: var(--green); color: #fff; }
+.rv-choice.is-wrong { border-color: var(--red); background: var(--red-bg); }
+.rv-choice.is-wrong .choice-letter { background: var(--red); color: #fff; }
+.rv-mark { margin-left: auto; font-size: 12px; font-weight: 700; }
+.rv-you { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--ink); color: #fff; }
+.rv-choice.is-correct .rv-you + .rv-mark { margin-left: 8px; }
+.rv-short { padding: 8px 12px; border-radius: 10px; background: var(--paper); border: 1.5px solid var(--line); }
+.rv-short.is-correct { border-color: #2F7D3B; background: #E7F6E9; }
+.rv-short.is-wrong { border-color: var(--red); background: var(--red-bg); }
+.rv-key { margin: 8px 0 0; }
+.rv-empty { margin: 6px 0 0; color: var(--muted); font-style: italic; }
+
+.g-score { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.g-input { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.g-input input {
+  width: 84px; font: inherit; font-size: 18px; font-weight: 700; text-align: center;
+  padding: 6px 8px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper);
+}
+.g-score .btn { box-shadow: none; border-width: 1.5px; padding: 6px 12px; font-size: 13px; }
+.g-auto { margin-left: auto; }
+.g-comment {
+  width: 100%; font: inherit; font-size: 14px;
+  padding: 8px 12px; border: 1.5px dashed #CFC8BB; border-radius: 10px; background: var(--paper);
+}
+.g-card.is-pending { border-left-color: var(--red); }
+.g-card.is-pending .g-input input { border-color: var(--red); background: #FFF5F5; }
+.text-warn { color: #A15C00; font-weight: 700; }
+.text-bad { color: var(--red); font-weight: 700; }
+.grade-bar .btn { margin-left: 0; }
+.g-total { font-size: 15px; }
+.grade-bar .form-msg { flex: 1 1 100%; order: 5; }
+
+/* Kết quả của học sinh */
+.result-hero {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding: 20px; margin-bottom: 14px;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: var(--radius); box-shadow: var(--hard);
+}
+.result-score { display: flex; flex-direction: column; align-items: center; padding: 10px 22px; background: var(--butter); border: 2px solid var(--ink); border-radius: 18px; transform: rotate(-2deg); }
+.result-score .big { font-family: var(--font-display); font-weight: 800; font-size: 56px; line-height: 1; }
+.result-score .of { font-size: 13px; font-weight: 600; }
+.result-info { flex: 1; min-width: 200px; }
+.result-info p { margin: 0 0 6px; }
+.meter { height: 14px; border: 2px solid var(--ink); border-radius: 99px; background: var(--cream); overflow: hidden; margin-bottom: 6px; }
+.meter i { display: block; height: 100%; background: var(--teal); }
+.feedback-note { margin-bottom: 14px; padding: 16px; background: var(--pink); border: 2px solid var(--ink); border-radius: var(--radius); }
+.feedback-note p:last-child { margin: 8px 0 0; }
+.q-comment { margin: 0; padding: 8px 12px; background: #FFF7D6; border-radius: 10px; font-size: 14px; }
+
+@media (max-width: 560px) {
+  .thumb--essay { width: 100%; height: 340px; }
+  .g-auto { margin-left: 0; width: 100%; }
+  .grade-bar .btn { flex: 1 1 auto; }
+}

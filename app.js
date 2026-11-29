@@ -67,7 +67,7 @@ function router() {
 
   const tabs = TABS[user.role] || [];
   const tabId = tabs.some(function (t) { return t.id === page; }) ? page : tabs[0].id;
-  renderShell(user, tabs, tabId, tabId === page ? parts[1] : '');
+  renderShell(user, tabs, tabId, tabId === page ? parts.slice(1).filter(Boolean).map(decodeURIComponent) : []);
 }
 
 window.addEventListener('hashchange', router);
@@ -164,8 +164,12 @@ function renderShell(user, tabs, tabId, sub) {
   const box = UI.$('#tab-content');
   if (tabId === 'tai-khoan') return renderAccountTab(box, user);
   if (tabId === 'hoc-sinh' && user.role === 'teacher') return Teacher.renderStudents(box);
-  if (tabId === 'bo-de' && user.role === 'teacher') return Teacher.renderExams(box, decodeURIComponent(sub || ''));
-  if (tabId === 'bai-kiem-tra' && user.role === 'student') return Student.renderExams(box);
+  if (tabId === 'bo-de' && user.role === 'teacher') return Teacher.renderExams(box, sub[0] || '');
+  if (tabId === 'bai-nop' && user.role === 'teacher') return Grade.render(box, sub);
+  if (tabId === 'bai-kiem-tra' && user.role === 'student') {
+    if (sub[0] === 'ket-qua' && sub[1]) return Grade.renderMyResult(box, sub[1]);
+    return Student.renderExams(box);
+  }
   renderComingSoon(box, tabId);
 }
 

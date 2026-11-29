@@ -29,6 +29,9 @@ Student.renderExams = async function (box) {
       const left = Math.max(0, a.deadline - (Date.now() + offset));
       status = '<span class="pill pill--warn">ĐANG LÀM</span>';
       action = '<button class="btn btn--teal btn--small" data-start="' + UI.esc(x.id) + '">Làm tiếp (còn ' + Exam.fmt(left) + ')</button>';
+    } else if (a.published) {
+      status = '<span class="score-chip">' + fmtPts(a.score) + '<small>/' + fmtPts(x.totalPoints) + '</small></span>';
+      action = '<a class="btn btn--pink btn--small" href="#/bai-kiem-tra/ket-qua/' + encodeURIComponent(a.id) + '">Xem kết quả →</a>';
     } else {
       status = '<span class="pill pill--ok">ĐÃ NỘP</span>';
       action = '<span class="muted small">Nộp lúc ' + Exam.clock(a.submittedAt) + (a.autoSubmitted ? ' (tự nộp khi hết giờ)' : '') +
