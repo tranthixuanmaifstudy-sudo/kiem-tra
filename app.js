@@ -1,101 +1,256 @@
 // ============================================================
-//  Nhóm 1: trang "Xin chào" — chẩn đoán kết nối giao diện ↔ API
+//  app.js — điều hướng trang + đăng nhập + khung trang chủ
+//  Nhóm 2: Đăng nhập
 // ============================================================
 
-/** Gọi API Apps Script. POST dạng text/plain để tránh lỗi CORS. */
-async function callApi(action, payload) {
-  const url = (window.APP_CONFIG || {}).API_URL;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: action, payload: payload || {} }),
-    redirect: 'follow'
+/* ---------------- Điều hướng theo dấu # trên link ---------------- */
+
+const TABS = {
+  teacher: [
+    { id: 'bo-de',     label: 'Bộ đề',     icon: '✎' },
+    { id: 'bai-nop',   label: 'Bài nộp',   icon: '✉' },
+    { id: 'hoc-sinh',  label: 'Học sinh',  icon: '☺' },
+    { id: 'tai-khoan', label: 'Tài khoản', icon: '⚙' }
+  ],
+  student: [
+    { id: 'bai-kiem-tra', label: 'Bài kiểm tra',  icon: '✎' },
+    { id: 'tien-bo',      label: 'Tiến bộ của em', icon: '★' },
+    { id: 'tai-khoan',    label: 'Tài khoản',     icon: '⚙' }
+  ]
+};
+
+function router() {
+  const hash = location.hash || '#/';
+  const parts = hash.replace(/^#\/?/, '').split('/');
+  const page = parts[0] || '';
+
+  if (page === 'chan-doan') return renderDiagnostic();
+  if (page === 'dang-nhap') return Session.get() ? (location.hash = '#/') : renderLogin();
+
+  const user = Session.user();
+  if (!user) { location.hash = '#/dang-nhap'; return; }
+
+  const tabs = TABS[user.role] || [];
+  const tabId = tabs.some(function (t) { return t.id === page; }) ? page : tabs[0].id;
+  renderShell(user, tabs, tabId);
+}
+
+window.addEventListener('hashchange', router);
+window.addEventListener('DOMContentLoaded', router);
+
+/* ---------------- Trang đăng nhập ---------------- */
+
+function renderLogin() {
+  UI.render(
+    '<main class="book book--login">' +
+      '<section class="page page--left login-hero">' +
+        '<p class="tag">✦ KIỂM TRA ONLINE ✦</p>' +
+        '<h1 class="display">làm bài<br><span class="hl hl--pink">thật</span> <span class="hl hl--yellow">chăm</span>.</h1>' +
+        '<p class="muted">Đăng nhập bằng tài khoản giáo viên cấp cho em.</p>' +
+        '<div class="sticker-row" aria-hidden="true">' +
+          '<span class="sticker s-blue">✦</span><span class="sticker s-pink">♥</span><span class="sticker s-yellow">★</span><span class="sticker s-mint">✿</span>' +
+        '</div>' +
+      '</section>' +
+      '<div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<section class="page page--right">' +
+        '<h2 class="section-title">Đăng nhập</h2>' +
+        '<form id="login-form" class="form" autocomplete="on">' +
+          '<label class="field"><span>Tên đăng nhập</span>' +
+            '<input id="lg-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>' +
+          '<label class="field"><span>Mật khẩu</span>' +
+            '<span class="pw-wrap"><input id="lg-pw" name="password" type="password" autocomplete="current-password" required>' +
+            '<button type="button" class="pw-toggle" data-toggle-pw="lg-pw">Hiện</button></span></label>' +
+          '<button class="btn btn--pink btn--block" type="submit">Vào làm bài →</button>' +
+          '<p id="login-msg" class="form-msg" role="alert"></p>' +
+        '</form>' +
+        '<p class="tiny-link"><a href="#/chan-doan">Kiểm tra kết nối</a></p>' +
+      '</section>' +
+    '</main>'
+  );
+
+  UI.bindPasswordToggles(document);
+  UI.$('#lg-user').focus();
+
+  UI.$('#login-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const msg = UI.$('#login-msg');
+    msg.textContent = '';
+    const btn = e.target.querySelector('button[type=submit]');
+    const done = UI.busy(btn, 'Đang đăng nhập…');
+    const r = await Api.call('login', {
+      username: UI.$('#lg-user').value,
+      password: UI.$('#lg-pw').value
+    });
+    done();
+    if (!r.ok) { msg.textContent = r.error; return; }
+    Session.set({ token: r.data.token, user: r.data.user });
+    location.hash = '#/';
   });
-  const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch (e) {
-    throw new Error('API trả về không phải JSON (thường do chưa đặt "Bất kỳ ai" khi triển khai). Đầu phản hồi: '
-      + text.slice(0, 120));
-  }
 }
 
-function setCheck(id, state) {
-  const el = document.getElementById(id);
-  el.classList.remove('ok', 'fail', 'wait');
-  if (state) el.classList.add(state);
+/* ---------------- Khung trang chủ (cuốn sổ + tab bên phải) ---------------- */
+
+function renderShell(user, tabs, tabId) {
+  const roleText = user.role === 'teacher' ? 'GIÁO VIÊN' : 'HỌC SINH';
+  const tab = tabs.find(function (t) { return t.id === tabId; });
+
+  UI.render(
+    '<main class="book book--app">' +
+      '<aside class="page page--left profile">' +
+        '<p class="today mono">TODAY IS… <b>' + UI.esc(UI.todayText()) + '</b></p>' +
+        '<div class="avatar" aria-hidden="true">' + UI.esc(UI.initial(user.displayName)) + '</div>' +
+        '<p class="profile-name">' + UI.esc(user.displayName) + '</p>' +
+        '<p class="tag tag--small">' + roleText + '</p>' +
+        '<p class="muted mono small">@' + UI.esc(user.username) + '</p>' +
+        '<button id="btn-logout" class="btn btn--ghost btn--small">Đăng xuất</button>' +
+      '</aside>' +
+      '<div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<section class="page page--right">' +
+        '<h2 class="section-title">' + UI.esc(tab.label) + '</h2>' +
+        '<div id="tab-content"></div>' +
+      '</section>' +
+      '<nav class="tabs" aria-label="Chuyển mục">' +
+        tabs.map(function (t) {
+          return '<a href="#/' + t.id + '" class="tab' + (t.id === tabId ? ' is-active' : '') + '">' +
+                 '<span class="tab-icon" aria-hidden="true">' + t.icon + '</span><span>' + UI.esc(t.label) + '</span></a>';
+        }).join('') +
+      '</nav>' +
+    '</main>'
+  );
+
+  UI.$('#btn-logout').addEventListener('click', async function () {
+    const done = UI.busy(this, 'Đang thoát…');
+    await Api.call('logout', {});
+    done();
+    Session.clear();
+    location.hash = '#/dang-nhap';
+  });
+
+  const box = UI.$('#tab-content');
+  if (tabId === 'tai-khoan') return renderAccountTab(box, user);
+  renderComingSoon(box, tabId);
 }
 
-function showResult(kind, html) {
-  const box = document.getElementById('result');
-  box.className = 'result ' + kind;
-  box.innerHTML = html;
-  box.hidden = false;
+function renderComingSoon(box, tabId) {
+  const plan = {
+    'hoc-sinh': 'nhóm 3 — Quản lý học sinh',
+    'bo-de': 'nhóm 4 — Tạo bộ đề',
+    'bai-nop': 'nhóm 7 — Chấm và công bố',
+    'bai-kiem-tra': 'nhóm 5 — Làm bài có đồng hồ',
+    'tien-bo': 'nhóm 8 — Lịch sử và biểu đồ'
+  };
+  box.innerHTML =
+    '<div class="empty">' +
+      '<p class="empty-icon" aria-hidden="true">✿</p>' +
+      '<p><b>Mục này sắp có.</b></p>' +
+      '<p class="muted">Sẽ làm ở ' + UI.esc(plan[tabId] || 'nhóm sau') + '.</p>' +
+    '</div>';
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+/* ---------------- Tab Tài khoản: đổi mật khẩu ---------------- */
+
+function renderAccountTab(box, user) {
+  box.innerHTML =
+    '<div class="card">' +
+      '<h3 class="card-title">Đổi mật khẩu</h3>' +
+      '<form id="pw-form" class="form">' +
+        '<input type="text" name="username" autocomplete="username" value="' + UI.esc(user.username) + '" hidden>' +
+        '<label class="field"><span>Mật khẩu hiện tại</span>' +
+          '<span class="pw-wrap"><input id="pw-old" type="password" autocomplete="current-password" required>' +
+          '<button type="button" class="pw-toggle" data-toggle-pw="pw-old">Hiện</button></span></label>' +
+        '<label class="field"><span>Mật khẩu mới (ít nhất 6 ký tự)</span>' +
+          '<span class="pw-wrap"><input id="pw-new" type="password" autocomplete="new-password" minlength="6" required>' +
+          '<button type="button" class="pw-toggle" data-toggle-pw="pw-new">Hiện</button></span></label>' +
+        '<label class="field"><span>Nhập lại mật khẩu mới</span>' +
+          '<input id="pw-new2" type="password" autocomplete="new-password" minlength="6" required></label>' +
+        '<button class="btn btn--pink" type="submit">Lưu mật khẩu mới</button>' +
+        '<p id="pw-msg" class="form-msg" role="alert"></p>' +
+      '</form>' +
+    '</div>';
+
+  UI.bindPasswordToggles(box);
+
+  UI.$('#pw-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const msg = UI.$('#pw-msg');
+    msg.className = 'form-msg';
+    msg.textContent = '';
+    const oldPw = UI.$('#pw-old').value;
+    const newPw = UI.$('#pw-new').value;
+    if (newPw !== UI.$('#pw-new2').value) { msg.textContent = 'Hai lần nhập mật khẩu mới không khớp.'; return; }
+
+    const done = UI.busy(e.target.querySelector('button[type=submit]'), 'Đang lưu…');
+    const r = await Api.call('changePassword', { oldPassword: oldPw, newPassword: newPw });
+    done();
+    if (!r.ok) { msg.textContent = r.error; return; }
+    e.target.reset();
+    msg.className = 'form-msg is-ok';
+    msg.textContent = 'Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.';
+    UI.toast('Đã đổi mật khẩu ✓', 'ok');
   });
 }
 
-function configOk() {
-  const url = (window.APP_CONFIG || {}).API_URL || '';
-  return /^https:\/\/script\.google\.com\/.+\/exec$/.test(url.trim());
-}
+/* ---------------- Trang chẩn đoán kết nối (giữ từ nhóm 1) ---------------- */
 
-async function ping() {
-  const btn = document.getElementById('btn-ping');
+function renderDiagnostic() {
+  UI.render(
+    '<main class="book book--single">' +
+      '<section class="page">' +
+        '<p class="tag">✦ KIỂM TRA KẾT NỐI ✦</p>' +
+        '<h1 class="display">Xin chào!</h1>' +
+        '<p class="muted">Kiểm tra giao diện đã chạy và gọi được API (Apps Script + Google Sheet).</p>' +
+        '<ol class="checks">' +
+          '<li id="c-page" class="ok"><span class="dot"></span>Trang đã tải và JavaScript đang chạy</li>' +
+          '<li id="c-config" class="' + (Api.configOk() ? 'ok' : 'fail') + '"><span class="dot"></span>Đã dán link API vào <code>config.js</code></li>' +
+          '<li id="c-api"><span class="dot"></span>Gọi được API</li>' +
+          '<li id="c-sheet"><span class="dot"></span>API mở được Google Sheet</li>' +
+        '</ol>' +
+        '<button id="btn-ping" class="btn btn--pink btn--block">Gọi thử API</button>' +
+        '<div id="result" class="result" hidden></div>' +
+        '<p class="tiny-link"><a href="#/dang-nhap">← Về trang đăng nhập</a></p>' +
+      '</section>' +
+    '</main>'
+  );
 
-  if (!configOk()) {
-    setCheck('c-config', 'fail');
-    showResult('fail', 'Chưa có link API hợp lệ trong <code>config.js</code>. Link phải bắt đầu bằng '
-      + '<span class="mono">https://script.google.com/</span> và kết thúc bằng <span class="mono">/exec</span>.');
-    return;
+  function setCheck(id, state) {
+    const el = UI.$('#' + id);
+    el.classList.remove('ok', 'fail', 'wait');
+    if (state) el.classList.add(state);
   }
-  setCheck('c-config', 'ok');
-  setCheck('c-api', 'wait');
-  setCheck('c-sheet', null);
-  btn.disabled = true;
-  btn.textContent = 'Đang gọi…';
 
-  const t0 = performance.now();
-  try {
-    const r = await callApi('ping', { message: 'Xin chào từ giao diện' });
+  UI.$('#btn-ping').addEventListener('click', async function () {
+    const box = UI.$('#result');
+    setCheck('c-api', 'wait');
+    setCheck('c-sheet', null);
+    const done = UI.busy(this, 'Đang gọi…');
+    const t0 = performance.now();
+    const r = await Api.call('ping', { message: 'Xin chào từ giao diện' });
     const ms = Math.round(performance.now() - t0);
-    setCheck('c-api', 'ok');
+    done();
+    box.hidden = false;
 
-    if (!r.ok) {
-      setCheck('c-sheet', 'fail');
-      showResult('fail', '<b>API trả lời nhưng báo lỗi:</b><br>' + escapeHtml(r.error));
+    if (r.code === 'CONFIG' || r.code === 'NETWORK' || r.code === 'BADJSON') {
+      setCheck('c-api', 'fail');
+      box.className = 'result fail';
+      box.innerHTML = '<b>Không gọi được API.</b><br>' + UI.esc(r.error) +
+        '<br><br>Thường gặp: link trong <code>config.js</code> sai; khi triển khai chưa chọn "Bất kỳ ai"; vừa sửa code nhưng chưa tạo "Phiên bản mới".';
       return;
     }
-
+    setCheck('c-api', 'ok');
+    if (!r.ok) {
+      setCheck('c-sheet', 'fail');
+      box.className = 'result fail';
+      box.innerHTML = '<b>API trả lời nhưng báo lỗi:</b><br>' + UI.esc(r.error);
+      return;
+    }
     setCheck('c-sheet', 'ok');
     const d = r.data;
-    const lech = Math.round((Date.now() - r.serverTime) / 1000);
-    showResult('ok',
-      '<b>Thành công! 🎉</b><br>'
-      + 'Google Sheet: <b>' + escapeHtml(d.sheetName) + '</b><br>'
-      + 'Các trang tính: ' + escapeHtml(d.tabs.join(', ')) + '<br>'
-      + 'Thời gian phản hồi: ' + ms + ' ms<br>'
-      + 'Đồng hồ máy này lệch so với máy chủ khoảng: ' + lech + ' giây<br>'
-      + '<span class="mono">Phiên bản API: ' + escapeHtml(d.version) + '</span>');
-  } catch (err) {
-    setCheck('c-api', 'fail');
-    showResult('fail',
-      '<b>Không gọi được API.</b><br>' + escapeHtml(err.message) + '<br><br>'
-      + 'Thường gặp:<br>'
-      + '• Link trong <code>config.js</code> sai hoặc thiếu <span class="mono">/exec</span><br>'
-      + '• Khi triển khai chưa chọn "Người có quyền truy cập: <b>Bất kỳ ai</b>"<br>'
-      + '• Vừa sửa code nhưng chưa tạo "Phiên bản mới"');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Gọi thử API';
-  }
+    box.className = 'result ok';
+    box.innerHTML = '<b>Thành công! 🎉</b><br>' +
+      'Google Sheet: <b>' + UI.esc(d.sheetName) + '</b><br>' +
+      'Các trang tính: ' + UI.esc(d.tabs.join(', ')) + '<br>' +
+      'Thời gian phản hồi: ' + ms + ' ms<br>' +
+      'Đồng hồ máy này lệch so với máy chủ khoảng: ' + Math.round((Date.now() - r.serverTime) / 1000) + ' giây<br>' +
+      '<span class="mono small">Phiên bản API: ' + UI.esc(d.version) + '</span>';
+  });
 }
-
-// Trang đã tải → JS chạy được
-setCheck('c-page', 'ok');
-setCheck('c-config', configOk() ? 'ok' : 'fail');
-document.getElementById('btn-ping').addEventListener('click', ping);
