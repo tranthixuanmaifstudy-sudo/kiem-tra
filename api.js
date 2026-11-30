@@ -80,6 +80,7 @@ const Images = {
   hydrate(root) {
     Array.from((root || document).querySelectorAll('img[data-fid]')).forEach(function (img) {
       if (img.getAttribute('src')) return;
+      if (img.closest('[hidden]')) return;      // ảnh đang ẩn (vd. "Xem thêm") thì chưa tải
       const fid = img.getAttribute('data-fid');
       if (Images.cache[fid]) { img.src = Images.cache[fid]; return; }
       img.closest('.thumb, .q-figure') && img.closest('.thumb, .q-figure').classList.add('is-loading');

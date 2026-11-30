@@ -61,6 +61,22 @@ Exam.open = async function (examId) {
   document.body.classList.add('is-exam');
   UI.render('<div class="exam-loading"><p class="tag">✦ ĐANG MỞ ĐỀ ✦</p><p class="muted">Đợi một chút nhé…</p></div>');
 
+  // Bài có camera → phải qua bước kiểm tra camera trước khi bắt đầu tính giờ
+  const info = await Api.call('listMyExams', {});
+  if (!info.ok) { if (info.code === 'AUTH') return; return Exam.renderMessage('Không mở được bài', info.error); }
+  const ex = info.data.exams.find(function (e) { return e.id === examId; });
+  if (!ex) return Exam.renderMessage('Không mở được bài', 'Đề này không còn mở.');
+  if (ex.attempt && ex.attempt.status === 'submitted') return Exam.renderMessage('Em đã nộp bài này rồi ✓', 'Mỗi đề chỉ làm một lần.');
+  if (ex.cameraOn && Proctor.checkedExam !== examId) {
+    return Proctor.renderCheck(ex, !!ex.attempt, function () { Exam.begin(examId); });
+  }
+  Exam.begin(examId);
+};
+
+Exam.begin = async function (examId) {
+  document.body.classList.add('is-exam');
+  UI.render('<div class="exam-loading"><p class="tag">✦ ĐANG MỞ ĐỀ ✦</p><p class="muted">Đợi một chút nhé…</p></div>');
+
   const t0 = Date.now();
   const r = await Api.call('startExam', { examId: examId });
   const t1 = Date.now();
@@ -91,6 +107,7 @@ Exam.open = async function (examId) {
   }
 
   Exam.render();
+  Proctor.attach(d.exam.cameraOn);
   Exam.st.timers.push(setInterval(Exam.tick, 250));
   Exam.st.timers.push(setInterval(function () { if (Exam.st.dirty) Exam.save(); }, Exam.SAVE_EVERY));
   Exam.tick();
@@ -103,7 +120,9 @@ Exam.close = function () {
     st.timers.forEach(clearInterval);
     // Rời trang khi còn thay đổi chưa lưu → gửi lưu lần cuối (bản trên máy vẫn còn để dự phòng)
     if (st.dirty && !st.finished) Api.call('saveProgress', { attemptId: st.attempt.id, answers: st.answers });
+    if (!st.finished) { Proctor.closeAll(); Proctor.flush(); }
   }
+  Proctor.stop();
   Exam.st = null;
   document.body.classList.remove('is-exam');
 };
@@ -268,6 +287,9 @@ Exam.save = async function () {
     st.finished = true;
     st.timers.forEach(clearInterval);
     Exam.clearLocal();
+    Proctor.closeAll();
+    await Proctor.flush();
+    Proctor.stop();
     return Exam.renderDone(r.data.attempt);
   }
   st.lastSaved = r.data.savedAt;
@@ -375,11 +397,15 @@ Exam.finish = async function (auto) {
     '<p class="muted" id="submit-msg">Đừng tắt trang nhé.</p></div>';
   document.body.appendChild(overlay);
 
+  Proctor.closeAll();
+  await Proctor.flush();
+
   for (let tryNo = 0; tryNo < 60; tryNo++) {
     const r = await Api.call('submitExam', { attemptId: st.attempt.id, answers: st.answers, auto: !!auto });
     if (r.ok) {
       Exam.clearLocal();
       overlay.remove();
+      Proctor.stop();
       return Exam.renderDone(r.data.attempt);
     }
     if (r.code === 'AUTH') { overlay.remove(); return; }
@@ -437,6 +463,7 @@ Exam.renderEssay = function (q) {
     '<p class="small muted">Chụp rõ, thẳng, đủ sáng. Tối đa 10 ảnh. Bấm vào ảnh để xem to.</p>';
 
   const input = box.querySelector('input[type=file]');
+  if (input) input.addEventListener('click', function () { Proctor.pickingFile(); });
   if (input) input.addEventListener('change', function () { Exam.uploadEssay(q, Array.from(this.files)); this.value = ''; });
   box.querySelectorAll('[data-del]').forEach(function (b) {
     b.addEventListener('click', function () {

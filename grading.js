@@ -185,7 +185,7 @@ Grade.renderAttempt = async function (box, examId, attemptId) {
       '</div>' +
       '<span class="pill ' + (att.published ? 'pill--ok' : 'pill--warn') + '">' + (att.published ? 'ĐÃ CÔNG BỐ' : 'CHƯA CÔNG BỐ') + '</span>' +
     '</div>' +
-    '<div class="warn-box muted small">📷 Ảnh camera và nhật ký hành vi sẽ hiện ở đây (nhóm 9).</div>' +
+    Grade.monitorHtml(d) +
     '<div class="q-list" id="g-list">' + qs.map(function (q, i) {
       const rw = rows[i];
       return '<section class="q-card q-card--' + q.type + ' g-card" data-i="' + i + '">' +
@@ -227,6 +227,7 @@ Grade.renderAttempt = async function (box, examId, attemptId) {
     card.querySelector('[data-comment]').addEventListener('input', function () { Grade.st.comments[i] = this.value; });
   });
   Grade.bindZoom(box);
+  Grade.bindMonitor(box);
   Grade.updateTotal();
 
   UI.$('#g-save').addEventListener('click', function () { Grade.save(false, this); });
@@ -251,6 +252,52 @@ Grade.renderAttempt = async function (box, examId, attemptId) {
     if (!r2.ok) return UI.toast(r2.error, 'fail');
     UI.toast('Đã xóa bài làm — em có thể làm lại', 'ok');
     location.hash = '#/bai-nop/' + encodeURIComponent(examId);
+  });
+};
+
+/* ---- Giám sát: cảnh báo hành vi + ảnh camera ---- */
+
+Grade.monitorHtml = function (d) {
+  const m = d.monitor || { events: [], snapshots: [] };
+  const t0 = d.attempt.startedAt;
+  const rel = function (at) { return 'phút ' + Exam.fmt(Math.max(0, at - t0)); };
+  const warn = m.events.filter(function (e) { return ['camera_on', 'face_check_unavailable', 'fullscreen_unsupported'].indexOf(e.type) < 0; });
+  const counts = {};
+  warn.forEach(function (e) { counts[e.type] = (counts[e.type] || 0) + 1; });
+
+  const chips = Object.keys(counts).length
+    ? Object.keys(counts).map(function (t) { return '<span class="warn-chip">⚠ ' + UI.esc(EVENT_VI[t] || t) + ' <b>×' + counts[t] + '</b></span>'; }).join('')
+    : '<span class="warn-chip warn-chip--ok">✓ Không có cảnh báo nào</span>';
+
+  const flagged = { no_face: 1, multi_face: 1, lighting: 1 };
+  const snaps = m.snapshots;
+
+  return '<div class="card card--wide monitor">' +
+    '<div class="list-head"><h3 class="card-title">📷 Giám sát</h3>' +
+      '<span class="muted small">' + snaps.length + ' ảnh camera · ' + warn.length + ' cảnh báo</span></div>' +
+    '<div class="warn-chips">' + chips + '</div>' +
+    '<p class="small muted">Đây chỉ là <b>cảnh báo để cô xem lại</b>, không phải kết luận gian lận. Thời điểm tính từ lúc em bắt đầu làm bài.</p>' +
+    (m.events.length ? '<details class="timeline"><summary>Xem nhật ký chi tiết (' + m.events.length + ')</summary><ul>' +
+      m.events.map(function (e) {
+        return '<li><span class="mono small">' + rel(e.at) + '</span> ' + UI.esc(EVENT_VI[e.type] || e.type) +
+          (e.detail ? ' <span class="muted">(' + UI.esc(e.detail) + ')</span>' : '') + '</li>';
+      }).join('') + '</ul></details>' : '') +
+    (snaps.length ? '<div class="snap-grid" id="snap-grid">' + snaps.map(function (s, i) {
+        return '<figure class="snap' + (flagged[s.reason] ? ' is-flag' : '') + '"' + (i >= 12 ? ' hidden' : '') + '>' +
+          '<div class="thumb thumb--snap"><img data-fid="' + UI.esc(s.fileId) + '" alt="Ảnh camera"></div>' +
+          '<figcaption class="mono">' + rel(s.at) + (flagged[s.reason] ? ' · ' + UI.esc(EVENT_VI[s.reason]) : '') + '</figcaption></figure>';
+      }).join('') + '</div>' +
+      (snaps.length > 12 ? '<button class="link-btn" id="snap-more">Xem thêm ' + (snaps.length - 12) + ' ảnh</button>' : '')
+      : (d.exam.cameraOn ? '<p class="small muted">Không có ảnh camera.</p>' : '<p class="small muted">Bài này không bật camera.</p>')) +
+  '</div>';
+};
+
+Grade.bindMonitor = function (box) {
+  const more = UI.$('#snap-more', box);
+  if (more) more.addEventListener('click', function () {
+    UI.$$('#snap-grid .snap[hidden]', box).forEach(function (f) { f.hidden = false; });
+    Images.hydrate(UI.$('#snap-grid', box));
+    more.remove();
   });
 };
 
