@@ -81,7 +81,8 @@ Teacher.loadStudents = async function () {
       '</div>' +
       '<span class="pill ' + (s.active ? 'pill--ok' : 'pill--off') + '">' + (s.active ? 'Đang dùng' : 'Đã khóa') + '</span>' +
       '<div class="row-actions">' +
-        '<button class="btn btn--small" data-act="reset">Đặt lại mật khẩu</button>' +
+        '<a class="btn btn--small" href="#/hoc-sinh/' + encodeURIComponent(s.id) + '">★ Tiến bộ</a>' +
+        '<button class="btn btn--small btn--ghost" data-act="reset">Đặt lại mật khẩu</button>' +
         '<button class="btn btn--small btn--ghost" data-act="rename">Đổi tên</button>' +
         '<button class="btn btn--small btn--ghost" data-act="toggle">' + (s.active ? 'Khóa' : 'Mở khóa') + '</button>' +
       '</div>' +

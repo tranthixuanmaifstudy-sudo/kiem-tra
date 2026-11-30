@@ -163,7 +163,8 @@ function renderShell(user, tabs, tabId, sub) {
 
   const box = UI.$('#tab-content');
   if (tabId === 'tai-khoan') return renderAccountTab(box, user);
-  if (tabId === 'hoc-sinh' && user.role === 'teacher') return Teacher.renderStudents(box);
+  if (tabId === 'hoc-sinh' && user.role === 'teacher') return sub[0] ? Progress.renderStudent(box, sub[0]) : Teacher.renderStudents(box);
+  if (tabId === 'tien-bo' && user.role === 'student') return Progress.renderMine(box);
   if (tabId === 'bo-de' && user.role === 'teacher') return Teacher.renderExams(box, sub[0] || '');
   if (tabId === 'bai-nop' && user.role === 'teacher') return Grade.render(box, sub);
   if (tabId === 'bai-kiem-tra' && user.role === 'student') {

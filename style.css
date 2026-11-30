@@ -893,3 +893,55 @@ a.row-link:hover { transform: translateY(-1px); box-shadow: 3px 3px 0 var(--ink)
   .g-auto { margin-left: 0; width: 100%; }
   .grade-bar .btn { flex: 1 1 auto; }
 }
+
+/* ============================================================
+   NHÓM 8 — Tiến bộ
+   ============================================================ */
+
+.stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+.stat {
+  padding: 12px 14px;
+  background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--radius);
+}
+.stat:nth-child(1) { background: var(--baby); }
+.stat:nth-child(2) { background: var(--butter); }
+.stat:nth-child(3) { background: var(--mint); }
+.stat:nth-child(4) { background: var(--pink); }
+.stat p { margin: 0; }
+.stat-label { font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.stat-value { font-family: var(--font-display); font-weight: 800; font-size: 32px; line-height: 1.15; }
+.stat-sub .up { color: #2F7D3B; font-weight: 700; }
+.stat-sub .down { color: #B3261E; font-weight: 700; }
+
+.chart-card { padding: 14px 16px; background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--radius); }
+.chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.chart-title { margin: 0 0 6px; font-weight: 700; }
+.chart-wrap { position: relative; }
+.chart-wrap svg { display: block; overflow: visible; touch-action: pan-y; }
+.ch-grid { stroke: #ECE6DB; stroke-width: 1; }
+.ch-base { stroke: #BDB5A6; }
+.ch-axis { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+.ch-line { fill: none; stroke: var(--teal-dark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ch-area { fill: var(--teal); opacity: .12; }
+.ch-dot { fill: var(--teal-dark); stroke: var(--paper); stroke-width: 2; }
+.ch-dot.is-on { r: 7; }
+.ch-cross { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; opacity: .5; }
+.ch-label { font-family: var(--font-mono); font-size: 12px; font-weight: 700; fill: var(--ink); }
+.ch-hit { fill: transparent; cursor: crosshair; }
+.ch-tip {
+  position: absolute; transform: translate(-50%, calc(-100% - 14px)); pointer-events: none;
+  min-width: 150px; max-width: 220px;
+  padding: 8px 10px; font-size: 13px; line-height: 1.4;
+  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 10px; box-shadow: 2px 2px 0 var(--ink);
+}
+.data-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+.data-table th, .data-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.data-table th { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; color: var(--muted); }
+.pg-wait { margin: 10px 0 0; }
+.pg-pct { font-size: 17px !important; background: var(--paper) !important; }
+.pg-pct small { font-size: 10px; }
+
+@media (max-width: 720px) {
+  .stat-row { grid-template-columns: repeat(2, 1fr); }
+  .stat-value { font-size: 26px; }
+}
