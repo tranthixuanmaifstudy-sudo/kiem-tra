@@ -78,10 +78,12 @@ window.addEventListener('DOMContentLoaded', router);
 function renderLogin() {
   UI.render(
     '<main class="book book--login">' +
+      '<div class="ticker" aria-hidden="true"><div class="ticker-track">' + UI.ticker() + UI.ticker() + '</div></div>' +
       '<section class="page page--left login-hero">' +
         '<p class="tag">✦ KIỂM TRA ONLINE ✦</p>' +
-        '<h1 class="display">làm bài<br><span class="hl hl--pink">thật</span> <span class="hl hl--yellow">chăm</span>.</h1>' +
-        '<p class="muted">Đăng nhập bằng tài khoản giáo viên cấp cho em.</p>' +
+        '<h1 class="display display--hero">làm bài<br><span class="hl hl--pink">thật</span> <span class="hl hl--yellow">chăm</span><span class="dot-end">.</span></h1>' +
+        '<p class="muted hero-sub">Đề kiểm tra mỗi tuần · đồng hồ đếm giờ · tự lưu bài · xem điểm và tiến bộ của em.</p>' +
+        '<p class="muted small">Đăng nhập bằng tài khoản cô giáo cấp cho em.</p>' +
         '<div class="sticker-row" aria-hidden="true">' +
           '<span class="sticker s-blue">✦</span><span class="sticker s-pink">♥</span><span class="sticker s-yellow">★</span><span class="sticker s-mint">✿</span>' +
         '</div>' +
@@ -131,6 +133,7 @@ function renderShell(user, tabs, tabId, sub) {
 
   UI.render(
     '<main class="book book--app">' +
+      '<div class="ticker" aria-hidden="true"><div class="ticker-track">' + UI.ticker() + UI.ticker() + '</div></div>' +
       '<aside class="page page--left profile">' +
         '<p class="today mono">TODAY IS… <b>' + UI.esc(UI.todayText()) + '</b></p>' +
         '<div class="avatar" aria-hidden="true">' + UI.esc(UI.initial(user.displayName)) + '</div>' +

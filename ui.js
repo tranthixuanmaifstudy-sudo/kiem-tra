@@ -159,6 +159,12 @@ const UI = {
     }
   },
 
+  /** Nội dung dải chữ chạy (lặp 2 lần để chạy liền mạch). */
+  ticker() {
+    const items = ['KIỂM TRA ONLINE', 'LÀM BÀI THẬT CHĂM', 'TỰ TIN LÊN NHÉ', 'MỖI TUẦN MỘT ĐỀ', 'CỐ LÊN NÀO'];
+    return '<span>' + items.map(function (t) { return UI.esc(t) + ' <i>✦</i> '; }).join('') + '</span>';
+  },
+
   initial(name) {
     const s = String(name || '?').trim();
     const parts = s.split(/\s+/);
