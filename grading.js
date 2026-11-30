@@ -170,7 +170,14 @@ Grade.renderAttempt = async function (box, examId, attemptId) {
   Grade.st = {
     d: d,
     vals: rows.map(function (rw) { return rw.final === null ? '' : String(rw.final); }),
-    comments: rows.map(function (rw) { return rw.comment || ''; })
+    comments: rows.map(function (rw) { return rw.comment || ''; }),
+    // ảnh nhận xét / đáp án mẫu: theo mã câu, "_all" = nhận xét chung
+    imgs: (function () {
+      const o = { _all: (d.grading.images || []).slice() };
+      rows.forEach(function (rw) { o[rw.qid] = (rw.images || []).slice(); });
+      return o;
+    })(),
+    uploading: {}
   };
 
   box.innerHTML =
@@ -200,12 +207,14 @@ Grade.renderAttempt = async function (box, examId, attemptId) {
           '<button class="btn btn--small btn--ghost" data-zero>✗ 0 điểm</button>' +
           '<span class="small muted g-auto">' + (rw.auto === null ? 'Cần chấm tay' : 'Máy chấm: ' + fmtPts(rw.auto)) + '</span>' +
         '</div>' +
-        '<input class="g-comment" data-comment maxlength="2000" placeholder="Nhận xét cho câu này (không bắt buộc)" value="' + UI.esc(Grade.st.comments[i]) + '">' +
+        '<input class="g-comment" data-comment maxlength="2000" placeholder="Nhận xét cho câu này (không bắt buộc) — có thể dán ảnh bằng Cmd+V" value="' + UI.esc(Grade.st.comments[i]) + '">' +
+        '<div class="fb-imgs" data-fbimg="' + UI.esc(q.id) + '"></div>' +
       '</section>';
     }).join('') + '</div>' +
     '<div class="card card--wide" style="margin-top:14px">' +
       '<label class="field"><span>Nhận xét chung cho cả bài</span>' +
-        '<textarea id="g-feedback" rows="3" maxlength="5000" placeholder="VD: Em làm tốt phần trắc nghiệm, cần trình bày tự luận rõ hơn.">' + UI.esc(att.feedback) + '</textarea></label>' +
+        '<textarea id="g-feedback" rows="3" maxlength="5000" placeholder="VD: Em làm tốt phần trắc nghiệm, cần trình bày tự luận rõ hơn. (Có thể dán ảnh bằng Cmd+V)">' + UI.esc(att.feedback) + '</textarea></label>' +
+      '<div class="fb-imgs" data-fbimg="_all"></div>' +
     '</div>' +
     '<div class="save-bar grade-bar">' +
       '<span class="g-total" id="g-total"></span>' +
@@ -225,7 +234,10 @@ Grade.renderAttempt = async function (box, examId, attemptId) {
     card.querySelector('[data-full]').addEventListener('click', function () { inp.value = String(q.points); Grade.st.vals[i] = inp.value; Grade.updateTotal(); });
     card.querySelector('[data-zero]').addEventListener('click', function () { inp.value = '0'; Grade.st.vals[i] = '0'; Grade.updateTotal(); });
     card.querySelector('[data-comment]').addEventListener('input', function () { Grade.st.comments[i] = this.value; });
+    Grade.bindPasteImages(card.querySelector('[data-comment]'), q.id);
   });
+  Grade.bindPasteImages(UI.$('#g-feedback'), '_all');
+  UI.$$('[data-fbimg]', box).forEach(function (el) { Grade.renderFbImgs(el.getAttribute('data-fbimg')); });
   Grade.bindZoom(box);
   Grade.bindMonitor(box);
   Grade.updateTotal();
@@ -322,9 +334,66 @@ Grade.updateTotal = function () {
   }
 };
 
+/* ---- Ảnh nhận xét / đáp án mẫu ---- */
+
+Grade.renderFbImgs = function (key) {
+  const st = Grade.st;
+  const el = UI.$('[data-fbimg="' + key + '"]');
+  if (!el) return;
+  const ids = st.imgs[key] || [];
+  const up = st.uploading[key] || 0;
+  el.innerHTML = '<div class="q-images">' +
+    ids.map(function (fid, j) {
+      return '<div class="thumb"><img data-fid="' + UI.esc(fid) + '" alt="Ảnh nhận xét"><button class="thumb-del" data-j="' + j + '" title="Bỏ ảnh">✕</button></div>';
+    }).join('') +
+    new Array(up).fill('<div class="thumb is-loading"><span>Đang tải…</span></div>').join('') +
+    (ids.length + up < 5 ? '<label class="thumb thumb--add thumb--fb"><input type="file" accept="image/*" multiple hidden><span>＋ Ảnh<br><small>đáp án mẫu / nhận xét</small></span></label>' : '') +
+  '</div>';
+  const inp = el.querySelector('input[type=file]');
+  if (inp) inp.addEventListener('change', function () { Grade.uploadFb(key, Array.from(this.files)); this.value = ''; });
+  el.querySelectorAll('[data-j]').forEach(function (b) {
+    b.addEventListener('click', function () { st.imgs[key].splice(Number(b.getAttribute('data-j')), 1); Grade.renderFbImgs(key); });
+  });
+  el.querySelectorAll('.thumb img').forEach(function (img) { img.addEventListener('click', function () { UI.lightbox(img.src); }); });
+  Images.hydrate(el);
+};
+
+Grade.uploadFb = async function (key, files) {
+  const st = Grade.st;
+  st.imgs[key] = st.imgs[key] || [];
+  files = files.slice(0, Math.max(0, 5 - st.imgs[key].length - (st.uploading[key] || 0)));
+  if (!files.length) return UI.toast('Tối đa 5 ảnh mỗi mục.', 'fail');
+  st.uploading[key] = (st.uploading[key] || 0) + files.length;
+  Grade.renderFbImgs(key);
+  for (const f of files) {
+    try {
+      const img = await UI.compressImage(f);
+      const r = await Api.call('uploadFeedbackImage', { mime: img.mime, data: img.data });
+      if (!r.ok) throw new Error(r.error);
+      Images.cache[r.data.fileId] = img.dataUrl;
+      if (Grade.st !== st) return;
+      st.imgs[key].push(r.data.fileId);
+    } catch (e) { UI.toast('Lỗi tải ảnh: ' + e.message, 'fail'); }
+    st.uploading[key] -= 1;
+    Grade.renderFbImgs(key);
+  }
+};
+
+Grade.bindPasteImages = function (input, key) {
+  if (!input) return;
+  input.addEventListener('paste', function (e) {
+    const items = (e.clipboardData && e.clipboardData.items) ? Array.from(e.clipboardData.items) : [];
+    const files = items.filter(function (it) { return it.kind === 'file' && /^image\//.test(it.type); }).map(function (it) { return it.getAsFile(); });
+    if (files.length) { e.preventDefault(); Grade.uploadFb(key, files); }
+  });
+};
+
 Grade.save = async function (publish, btn) {
   const st = Grade.st;
   const d = st.d;
+  if (Object.keys(st.uploading).some(function (k) { return st.uploading[k] > 0; })) {
+    return UI.toast('Đợi ảnh tải lên xong rồi hãy lưu nhé.', 'fail');
+  }
   const grades = {}, qFeedback = {};
   d.questions.forEach(function (q, i) {
     const v = String(st.vals[i]).trim();
@@ -338,7 +407,8 @@ Grade.save = async function (publish, btn) {
   const done = UI.busy(btn, 'Đang lưu…');
   const r = await Api.call('saveGrades', {
     attemptId: d.attempt.id, grades: grades, qFeedback: qFeedback,
-    feedback: UI.$('#g-feedback').value, publish: !!publish
+    feedback: UI.$('#g-feedback').value, publish: !!publish,
+    fbImages: st.imgs
   });
   done();
   if (!r.ok) { msg.textContent = r.error; return UI.toast(r.error, 'fail'); }
@@ -346,6 +416,13 @@ Grade.save = async function (publish, btn) {
   if (publish && !d.attempt.published) {
     Grade.renderAttempt(UI.$('#tab-content'), d.exam.id, d.attempt.id);
   }
+};
+
+Grade.imgsHtml = function (ids) {
+  if (!ids || !ids.length) return '';
+  return '<div class="q-images fb-show">' + ids.map(function (fid) {
+    return '<div class="thumb thumb--fbshow"><img data-fid="' + UI.esc(fid) + '" alt="Ảnh của cô"></div>';
+  }).join('') + '</div>';
 };
 
 /* ============================================================
@@ -369,7 +446,11 @@ Grade.renderMyResult = async function (box, attemptId) {
         '<p class="muted small">' + p + '% · Nộp ' + Exam.clock(att.submittedAt) + (att.autoSubmitted ? ' (tự nộp khi hết giờ)' : '') + '</p>' +
       '</div>' +
     '</div>' +
-    (att.feedback ? '<div class="feedback-note"><p class="tag tag--small">NHẬN XÉT CỦA CÔ</p><p>' + UI.esc(att.feedback).replace(/\n/g, '<br>') + '</p></div>' : '') +
+    (att.feedback || (d.grading.images || []).length
+      ? '<div class="feedback-note"><p class="tag tag--small">NHẬN XÉT CỦA CÔ</p>' +
+          (att.feedback ? '<p>' + UI.esc(att.feedback).replace(/\n/g, '<br>') + '</p>' : '') +
+          Grade.imgsHtml(d.grading.images) + '</div>'
+      : '') +
     '<div class="q-list">' + d.questions.map(function (q, i) {
       const rw = d.grading.rows[i];
       const full = rw.final !== null && rw.final >= q.points;
@@ -381,7 +462,9 @@ Grade.renderMyResult = async function (box, attemptId) {
         '</div>' +
         Grade.questionHtml(q) +
         '<div class="rv-answer">' + Grade.answerHtml(q, rw).replace(/Em chọn/g, 'Em chọn') + '</div>' +
-        (rw.comment ? '<p class="q-comment">💬 ' + UI.esc(rw.comment) + '</p>' : '') +
+        (rw.comment || (rw.images || []).length
+          ? '<div class="q-comment">' + (rw.comment ? '<p>💬 ' + UI.esc(rw.comment) + '</p>' : '<p>💬 Cô gửi ảnh:</p>') + Grade.imgsHtml(rw.images) + '</div>'
+          : '') +
       '</section>';
     }).join('') + '</div>';
   Grade.bindZoom(box);

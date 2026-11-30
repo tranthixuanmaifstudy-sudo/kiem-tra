@@ -78,10 +78,9 @@ window.addEventListener('DOMContentLoaded', router);
 function renderLogin() {
   UI.render(
     '<main class="book book--login">' +
-      '<div class="ticker" aria-hidden="true"><div class="ticker-track">' + UI.ticker() + UI.ticker() + '</div></div>' +
       '<section class="page page--left login-hero">' +
         '<p class="tag">✦ KIỂM TRA ONLINE ✦</p>' +
-        '<h1 class="display display--hero">làm bài<br><span class="hl hl--pink">thật</span> <span class="hl hl--yellow">chăm</span><span class="dot-end">.</span></h1>' +
+        '<h1 class="display display--hero">làm bài<br><span class="nowrap"><span class="hl hl--pink">thật</span> <span class="hl hl--yellow">chăm</span>.</span></h1>' +
         '<p class="muted hero-sub">Đề kiểm tra mỗi tuần · đồng hồ đếm giờ · tự lưu bài · xem điểm và tiến bộ của em.</p>' +
         '<p class="muted small">Đăng nhập bằng tài khoản cô giáo cấp cho em.</p>' +
         '<div class="sticker-row" aria-hidden="true">' +
@@ -133,10 +132,9 @@ function renderShell(user, tabs, tabId, sub) {
 
   UI.render(
     '<main class="book book--app">' +
-      '<div class="ticker" aria-hidden="true"><div class="ticker-track">' + UI.ticker() + UI.ticker() + '</div></div>' +
       '<aside class="page page--left profile">' +
         '<p class="today mono">TODAY IS… <b>' + UI.esc(UI.todayText()) + '</b></p>' +
-        '<div class="avatar" aria-hidden="true">' + UI.esc(UI.initial(user.displayName)) + '</div>' +
+        '<a class="avatar" href="#/tai-khoan" title="Đổi ảnh đại diện">' + UI.avatarInner(user) + '</a>' +
         '<p class="profile-name">' + UI.esc(user.displayName) + '</p>' +
         '<p class="tag tag--small">' + roleText + '</p>' +
         '<p class="muted mono small">@' + UI.esc(user.username) + '</p>' +
@@ -164,6 +162,7 @@ function renderShell(user, tabs, tabId, sub) {
     location.hash = '#/dang-nhap';
   });
 
+  Images.hydrate(UI.$('.profile'));
   const box = UI.$('#tab-content');
   if (tabId === 'tai-khoan') return renderAccountTab(box, user);
   if (tabId === 'hoc-sinh' && user.role === 'teacher') return sub[0] ? Progress.renderStudent(box, sub[0]) : Teacher.renderStudents(box);
@@ -197,6 +196,20 @@ function renderComingSoon(box, tabId) {
 
 function renderAccountTab(box, user) {
   box.innerHTML =
+    '<div class="stack">' +
+    '<div class="card">' +
+      '<h3 class="card-title">Ảnh đại diện</h3>' +
+      '<div class="avatar-edit">' +
+        '<div class="avatar avatar--edit" id="av-preview">' + UI.avatarInner(user) + '</div>' +
+        '<div class="avatar-actions">' +
+          '<label class="btn btn--pink btn--small"><input type="file" accept="image/*" id="av-file" hidden>📷 Chọn ảnh</label>' +
+          (user.avatar ? '<button class="btn btn--ghost btn--small" id="av-remove">Bỏ ảnh</button>' : '') +
+          '<p class="small muted">Ảnh được cắt vuông ở giữa và thu nhỏ.</p>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    (user.role !== 'teacher' ? '<p class="small muted">Muốn đổi mật khẩu, em nhờ cô đặt lại giúp nhé.</p></div>' : '') +
+    (user.role !== 'teacher' ? '' :
     '<div class="card">' +
       '<h3 class="card-title">Đổi mật khẩu</h3>' +
       '<form id="pw-form" class="form">' +
@@ -212,8 +225,32 @@ function renderAccountTab(box, user) {
         '<button class="btn btn--pink" type="submit">Lưu mật khẩu mới</button>' +
         '<p id="pw-msg" class="form-msg" role="alert"></p>' +
       '</form>' +
-    '</div>';
+    '</div></div>');
 
+  Images.hydrate(box);
+  async function setAvatar(payload, btn) {
+    const done = btn ? UI.busy(btn, 'Đang lưu…') : function () {};
+    const r = await Api.call('setAvatar', payload);
+    done();
+    if (!r.ok) return UI.toast(r.error, 'fail');
+    const s = Session.get(); s.user = r.data.user; Session.set(s);
+    UI.toast('Đã cập nhật ảnh đại diện ✓', 'ok');
+    router();
+  }
+  UI.$('#av-file').addEventListener('change', async function () {
+    const f = this.files[0];
+    if (!f) return;
+    try {
+      const img = await UI.squareImage(f, 320);
+      Images.cache['_preview'] = img.dataUrl;
+      UI.$('#av-preview').innerHTML = '<img src="' + img.dataUrl + '" alt="">';
+      await setAvatar({ mime: img.mime, data: img.data }, this.parentNode);
+    } catch (e) { UI.toast(e.message, 'fail'); }
+  });
+  const rm = UI.$('#av-remove');
+  if (rm) rm.addEventListener('click', function () { setAvatar({ data: '' }, rm); });
+
+  if (user.role !== 'teacher') return;
   UI.bindPasswordToggles(box);
 
   UI.$('#pw-form').addEventListener('submit', async function (e) {

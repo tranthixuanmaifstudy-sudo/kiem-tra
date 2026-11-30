@@ -159,10 +159,32 @@ const UI = {
     }
   },
 
-  /** Nội dung dải chữ chạy (lặp 2 lần để chạy liền mạch). */
-  ticker() {
-    const items = ['KIỂM TRA ONLINE', 'LÀM BÀI THẬT CHĂM', 'TỰ TIN LÊN NHÉ', 'MỖI TUẦN MỘT ĐỀ', 'CỐ LÊN NÀO'];
-    return '<span>' + items.map(function (t) { return UI.esc(t) + ' <i>✦</i> '; }).join('') + '</span>';
+  /** Bên trong ô ảnh đại diện: ảnh (nếu có) hoặc chữ cái đầu tên. */
+  avatarInner(u) {
+    return u && u.avatar
+      ? '<img data-fid="' + UI.esc(u.avatar) + '" alt="">'
+      : '<span>' + UI.esc(UI.initial(u && u.displayName)) + '</span>';
+  },
+
+  /** Cắt ảnh vuông ở giữa, thu nhỏ về size×size, JPEG. */
+  squareImage(file, size) {
+    return UI.compressImage(file, 2000, 0.92).then(function (src) {
+      return new Promise(function (resolve, reject) {
+        const img = new Image();
+        img.onerror = function () { reject(new Error('Không mở được ảnh.')); };
+        img.onload = function () {
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          const c = document.createElement('canvas');
+          c.width = c.height = size;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+          const out = c.toDataURL('image/jpeg', 0.85);
+          resolve({ mime: 'image/jpeg', data: out.split(',')[1], dataUrl: out });
+        };
+        img.src = src.dataUrl;
+      });
+    });
   },
 
   initial(name) {

@@ -74,7 +74,7 @@ Teacher.loadStudents = async function () {
 
   list.innerHTML = students.map(function (s) {
     return '<div class="row-card' + (s.active ? '' : ' is-off') + '" data-id="' + UI.esc(s.id) + '">' +
-      '<div class="mini-avatar">' + UI.esc(UI.initial(s.displayName)) + '</div>' +
+      '<div class="mini-avatar">' + UI.avatarInner(s) + '</div>' +
       '<div class="row-main">' +
         '<p class="row-title">' + UI.esc(s.displayName) + '</p>' +
         '<p class="muted mono small">@' + UI.esc(s.username) + '</p>' +
@@ -89,6 +89,7 @@ Teacher.loadStudents = async function () {
     '</div>';
   }).join('');
 
+  Images.hydrate(list);
   UI.$$('.row-card', list).forEach(function (row) {
     const s = students.find(function (x) { return x.id === row.getAttribute('data-id'); });
     row.querySelector('[data-act=reset]').addEventListener('click', function () { Teacher.resetPassword(s, this); });
