@@ -140,7 +140,23 @@ Exam.isAnswered = function (q) {
   const v = Exam.st.answers[q.id];
   if (q.type === 'mc') return v !== undefined && v !== null && v !== '';
   if (q.type === 'short') return !!String(v || '').trim();
-  return Array.isArray(v) && v.length > 0;
+  const e = Exam.essayVal(v);
+  return !!e.text.trim() || e.images.length > 0;
+};
+
+/** Câu trả lời tự luận → { text, images } (đọc được cả dạng cũ chỉ có mảng ảnh). */
+Exam.essayVal = function (v) {
+  if (Array.isArray(v)) return { text: '', images: v.slice() };
+  if (v && typeof v === 'object') return { text: String(v.text || ''), images: Array.isArray(v.images) ? v.images.slice() : [] };
+  return { text: '', images: [] };
+};
+
+/** Ghi lại câu tự luận (bỏ phần rỗng). */
+Exam.setEssay = function (q, text, images) {
+  const o = {};
+  if (String(text || '').trim()) o.text = text;
+  if (images && images.length) o.images = images;
+  Exam.setAnswer(q, Object.keys(o).length ? o : null);
 };
 
 Exam.render = function () {
@@ -161,7 +177,13 @@ Exam.render = function () {
       body = '<input class="short-input" data-short="' + q.id + '" maxlength="2000" autocomplete="off" ' +
              'placeholder="Nhập câu trả lời của em" value="' + UI.esc(v || '') + '">';
     } else {
-      body = '<div class="essay-box" data-essay="' + q.id + '"></div>';
+      const ev = Exam.essayVal(v);
+      body = '<div class="essay-box">' +
+        '<p class="essay-how small">Em có thể <b>gõ lời giải</b> vào ô dưới, hoặc <b>viết ra giấy rồi chụp ảnh</b> tải lên — hoặc cả hai.</p>' +
+        '<textarea class="essay-text" data-essay-text="' + q.id + '" rows="5" maxlength="10000" ' +
+          'placeholder="Gõ lời giải của em ở đây…">' + UI.esc(ev.text) + '</textarea>' +
+        '<div data-essay="' + q.id + '"></div>' +
+      '</div>';
     }
     return '<section class="eq" id="eq-' + i + '" data-i="' + i + '">' +
       '<div class="eq-head"><span class="q-num">Câu ' + (i + 1) + '</span>' +
@@ -207,6 +229,12 @@ Exam.render = function () {
     } else if (q.type === 'short') {
       sec.querySelector('[data-short]').addEventListener('input', function () { Exam.setAnswer(q, this.value); });
     } else {
+      const ta = sec.querySelector('[data-essay-text]');
+      UI.autoGrow(ta);
+      ta.addEventListener('input', function () {
+        UI.autoGrow(ta);
+        Exam.setEssay(q, ta.value, Exam.essayVal(Exam.st.answers[q.id]).images);
+      });
       Exam.renderEssay(q);
     }
   });
@@ -258,7 +286,8 @@ Exam.setAnswer = function (q, value) {
   const st = Exam.st;
   if (!st || st.finished) return;
   const empty = value === null || value === undefined || (typeof value === 'string' && !value.trim()) ||
-                (Array.isArray(value) && !value.length);
+                (Array.isArray(value) && !value.length) ||
+                (typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length);
   if (empty) delete st.answers[q.id]; else st.answers[q.id] = value;
   st.dirty = true;
   Exam.saveLocal();
@@ -447,7 +476,7 @@ Exam.renderMessage = function (title, text) {
 Exam.renderEssay = function (q) {
   const box = UI.$('[data-essay="' + q.id + '"]');
   if (!box) return;
-  const ids = Exam.st.answers[q.id] || [];
+  const ids = Exam.essayVal(Exam.st.answers[q.id]).images;
   const uploading = q._uploading || 0;
   box.innerHTML =
     '<div class="q-images">' +
@@ -460,16 +489,16 @@ Exam.renderEssay = function (q) {
         ? '<label class="thumb thumb--add"><input type="file" accept="image/*" multiple hidden><span>📷<br>Chụp / tải ảnh</span></label>'
         : '') +
     '</div>' +
-    '<p class="small muted">Chụp rõ, thẳng, đủ sáng. Tối đa 10 ảnh. Bấm vào ảnh để xem to.</p>';
+    '<p class="small muted">Ảnh chụp rõ, thẳng, đủ sáng. Tối đa 10 ảnh. Bấm vào ảnh để xem to.</p>';
 
   const input = box.querySelector('input[type=file]');
   if (input) input.addEventListener('click', function () { Proctor.pickingFile(); });
   if (input) input.addEventListener('change', function () { Exam.uploadEssay(q, Array.from(this.files)); this.value = ''; });
   box.querySelectorAll('[data-del]').forEach(function (b) {
     b.addEventListener('click', function () {
-      const list = (Exam.st.answers[q.id] || []).slice();
-      list.splice(Number(b.getAttribute('data-del')), 1);
-      Exam.setAnswer(q, list);
+      const cur = Exam.essayVal(Exam.st.answers[q.id]);
+      cur.images.splice(Number(b.getAttribute('data-del')), 1);
+      Exam.setEssay(q, cur.text, cur.images);
       Exam.renderEssay(q);
     });
   });
@@ -479,7 +508,7 @@ Exam.renderEssay = function (q) {
 
 Exam.uploadEssay = async function (q, files) {
   const st = Exam.st;
-  const have = (st.answers[q.id] || []).length + (q._uploading || 0);
+  const have = Exam.essayVal(st.answers[q.id]).images.length + (q._uploading || 0);
   files = files.slice(0, Math.max(0, 10 - have));
   if (!files.length) return;
   q._uploading = (q._uploading || 0) + files.length;
@@ -492,7 +521,8 @@ Exam.uploadEssay = async function (q, files) {
       if (!r.ok) throw new Error(r.error);
       Images.cache[r.data.fileId] = img.dataUrl;
       if (Exam.st !== st || st.finished) return;
-      Exam.setAnswer(q, (st.answers[q.id] || []).concat([r.data.fileId]));
+      const cur = Exam.essayVal(st.answers[q.id]);
+      Exam.setEssay(q, cur.text, cur.images.concat([r.data.fileId]));
     } catch (e) {
       UI.toast('Lỗi tải ảnh: ' + e.message, 'fail');
     }

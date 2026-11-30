@@ -1146,3 +1146,15 @@ a.avatar:hover::after { opacity: 1; }
 .thumb--fbshow img { object-fit: contain; }
 .q-comment p { margin: 0; }
 @media (max-width: 560px) { .thumb--fbshow { width: 100%; height: 220px; } }
+
+/* ---- Tự luận: gõ lời giải và/hoặc chụp ảnh ---- */
+.essay-box { display: flex; flex-direction: column; gap: 10px; }
+.essay-how { margin: 0; color: var(--muted); }
+.essay-text {
+  width: 100%; min-height: 120px; resize: vertical;
+  font: inherit; font-size: 16px; line-height: 1.6;
+  padding: 12px 14px; border: 1.5px solid #CFC8BB; border-radius: 12px; background: var(--cream); outline: none;
+}
+.essay-text:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(63, 167, 181, .2); }
+.rv-essay-text { margin-bottom: 10px; padding: 10px 12px; background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; }
+.rv-essay-text div { margin-top: 4px; line-height: 1.6; white-space: normal; word-break: break-word; }

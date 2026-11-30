@@ -393,7 +393,7 @@ Teacher.renderQuestions = function () {
         '<label class="field"><span>Đáp án chấp nhận <small class="muted">(nhiều đáp án cách nhau bằng dấu | — để trống nếu muốn tự chấm)</small></span>' +
           '<input data-short value="' + UI.esc(q.answer || '') + '" placeholder="VD: 5 | năm | five"></label>';
     } else {
-      body = '<p class="essay-note">📎 Học sinh sẽ chụp và tải lên ảnh bài làm. Giáo viên xem ảnh rồi chấm điểm.</p>';
+      body = '<p class="essay-note">📎 Học sinh gõ lời giải và/hoặc chụp ảnh bài làm tải lên. Giáo viên xem rồi chấm điểm.</p>';
     }
 
     return '<div class="q-card q-card--' + q.type + '" data-i="' + i + '">' +

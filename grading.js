@@ -47,11 +47,13 @@ Grade.answerHtml = function (q, row) {
       '</div>' +
       (q.answer ? '<p class="small muted rv-key">Đáp án chấp nhận: <b>' + UI.esc(String(q.answer).split('|').join(' | ')) + '</b></p>' : '');
   }
-  const ids = Array.isArray(ans) ? ans : [];
-  if (!ids.length) return '<p class="rv-empty">(Không có ảnh bài làm)</p>';
-  return '<div class="q-images">' + ids.map(function (fid, j) {
-    return '<div class="thumb thumb--essay"><img data-fid="' + UI.esc(fid) + '" alt="Bài làm ' + (j + 1) + '"></div>';
-  }).join('') + '</div><p class="small muted">Bấm vào ảnh để xem to.</p>';
+  const e = Exam.essayVal(ans);
+  if (!e.text.trim() && !e.images.length) return '<p class="rv-empty">(Bỏ trống)</p>';
+  return (e.text.trim() ? '<div class="rv-essay-text"><span class="small muted">Lời giải gõ:</span><div>' +
+            UI.esc(e.text).replace(/\n/g, '<br>') + '</div></div>' : '') +
+    (e.images.length ? '<div class="q-images">' + e.images.map(function (fid, j) {
+      return '<div class="thumb thumb--essay"><img data-fid="' + UI.esc(fid) + '" alt="Bài làm ' + (j + 1) + '"></div>';
+    }).join('') + '</div><p class="small muted">Bấm vào ảnh để xem to.</p>' : '');
 };
 
 Grade.bindZoom = function (root) {
