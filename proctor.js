@@ -39,7 +39,7 @@ const EVENT_VI = {
   paste: 'Cố dán nội dung',
   no_face: 'Không thấy mặt',
   multi_face: 'Nhiều khuôn mặt',
-  lighting: 'Ánh sáng kém / ngược sáng',
+  lighting: 'Ánh sáng chói / tối, không thấy rõ mặt',
   camera_on: 'Bật lại camera',
   face_check_unavailable: 'Máy không hỗ trợ kiểm tra khuôn mặt',
   fullscreen_unsupported: 'Máy không hỗ trợ toàn màn hình'
@@ -138,7 +138,10 @@ Proctor.analyze = function (video) {
   const glare = bright / n > Proctor.GLARE_FRAC;
   // Ngược sáng: mặt tối hơn hẳn nền
   const backlit = glare || (faceMean !== null && faceMean < 80 && bgMean - faceMean > 55);
-  return { faces: faces, mean: Math.round(mean), dark: dark, backlit: backlit, glare: glare };
+  // Chỉ coi là ánh sáng KHÔNG HỢP LỆ khi ánh sáng làm mất khuôn mặt (vẫn nhận ra mặt → không cảnh báo).
+  // Máy không có bộ nhận diện (faces = null) → dựa vào ánh sáng như cũ.
+  const badLight = (dark || backlit) && (faces === null || faces === 0);
+  return { faces: faces, mean: Math.round(mean), dark: dark, backlit: backlit, glare: glare, badLight: badLight };
 };
 
 /** Chụp ảnh nhỏ (320px) từ video, trả base64 JPEG. */
@@ -217,10 +220,10 @@ Proctor.renderCheck = function (exam, resume, onGo) {
       const a = Proctor.analyze(video);
       if (!a) return;
       if (a.faces !== null) set('cc-face', a.faces === 1 ? 'ok' : 'fail');
-      set('cc-light', (a.dark || a.backlit) ? 'fail' : 'ok');
-      const msg = a.faces === 0 ? 'Không thấy mặt — ngồi vào giữa khung hình' :
-                  a.faces > 1 ? 'Có nhiều hơn 1 người trong khung hình' :
-                  a.dark ? 'Hơi tối — bật thêm đèn' : a.glare ? 'Đèn / cửa sổ chiếu thẳng vào camera — đổi hướng ngồi' : a.backlit ? 'Ngược sáng — đừng ngồi quay lưng ra cửa sổ / đèn' : '';
+      set('cc-light', a.badLight ? 'fail' : 'ok');
+      const msg = a.badLight ? Proctor.lightMsg(a, false) :
+                  a.faces === 0 ? 'Không thấy mặt — ngồi vào giữa khung hình' :
+                  a.faces > 1 ? 'Có nhiều hơn 1 người trong khung hình' : '';
       UI.$('#cc-msg').textContent = msg;
     }, 700);
   })();
@@ -437,11 +440,11 @@ Proctor.check = function () {
     }
   }
   if (a.faces !== null) {
-    track('no_face', a.faces === 0, Proctor.NO_FACE_MS, '👀 Không thấy mặt em — hãy ngồi vào giữa khung hình.');
+    // Mất mặt do ánh sáng → chỉ ghi "ánh sáng", không ghi thêm "không thấy mặt"
+    track('no_face', a.faces === 0 && !a.badLight, Proctor.NO_FACE_MS, '👀 Không thấy mặt em — hãy ngồi vào giữa khung hình.');
     track('multi_face', a.faces > 1, Proctor.MULTI_FACE_MS, '👥 Có nhiều hơn 1 người trong khung hình.');
   }
-  track('lighting', a.dark || a.backlit, Proctor.LIGHT_MS,
-        a.dark ? '💡 Hơi tối — em bật thêm đèn nhé.' : a.glare ? '💡 Đèn / cửa sổ chiếu thẳng vào camera — em đổi hướng ngồi nhé.' : '💡 Ngược sáng — đừng ngồi quay lưng ra cửa sổ / đèn.');
+  track('lighting', a.badLight, Proctor.LIGHT_MS, '💡 ' + Proctor.lightMsg(a, true));
 
   const b = UI.$('#cam-banner');
   if (b) {
@@ -450,6 +453,13 @@ Proctor.check = function () {
   }
   const dot = document.querySelector('#cam-float .cam-dot');
   if (dot) dot.classList.toggle('is-bad', msgs.length > 0);
+};
+
+Proctor.lightMsg = function (a, inExam) {
+  const lost = a.faces === 0 ? 'Máy không thấy rõ mặt em vì ' : '';
+  if (a.dark) return lost + (lost ? 'phòng hơi tối' : 'Hơi tối') + ' — bật thêm đèn' + (inExam ? ' nhé.' : '');
+  if (a.glare) return lost + (lost ? 'đèn / cửa sổ chiếu thẳng vào camera' : 'Đèn / cửa sổ chiếu thẳng vào camera') + ' — đổi hướng ngồi' + (inExam ? ' nhé.' : '');
+  return lost + (lost ? 'ngược sáng' : 'Ngược sáng') + ' — đừng ngồi quay lưng ra cửa sổ / đèn' + (inExam ? '.' : '');
 };
 
 Proctor.snap = function (reason) {
