@@ -123,6 +123,7 @@ Exam.close = function () {
     if (!st.finished) { Proctor.closeAll(); Proctor.flush(); }
   }
   Proctor.stop();
+  if (Exam._io) { Exam._io.disconnect(); Exam._io = null; }
   Exam.st = null;
   document.body.classList.remove('is-exam');
 };
@@ -167,7 +168,9 @@ Exam.render = function () {
     const v = st.answers[q.id];
     let body = '';
     if (q.type === 'mc') {
-      body = '<div class="choices">' + q.options.map(function (o, j) {
+      // Phương án ngắn → xếp 2 cột cho gọn mắt
+      const short = q.options.every(function (o) { return String(o).length <= 32; });
+      body = '<div class="choices' + (short ? ' choices--grid' : '') + '">' + q.options.map(function (o, j) {
         return '<label class="choice">' +
           '<input type="radio" name="ans_' + q.id + '" value="' + j + '"' + (v === j ? ' checked' : '') + '>' +
           '<span class="choice-letter">' + LETTERS_EX[j] + '</span>' +
@@ -190,7 +193,8 @@ Exam.render = function () {
         '<span class="muted small">' + q.points + ' điểm · ' + ({ mc: 'Trắc nghiệm', short: 'Trả lời ngắn', essay: 'Tự luận' })[q.type] + '</span></div>' +
       (q.text ? '<div class="eq-text">' + UI.esc(q.text).replace(/\n/g, '<br>') + '</div>' : '') +
       (q.images || []).map(function (fid) {
-        return '<figure class="q-figure"><img data-fid="' + UI.esc(fid) + '" alt="Hình của câu ' + (i + 1) + '"></figure>';
+        return '<figure class="q-figure"><img data-fid="' + UI.esc(fid) + '" alt="Hình của câu ' + (i + 1) + '">' +
+               '<figcaption>Bấm vào hình để phóng to</figcaption></figure>';
       }).join('') +
       body +
     '</section>';
@@ -198,14 +202,14 @@ Exam.render = function () {
 
   UI.render(
     '<div class="exam">' +
-      '<header class="exam-bar">' +
-        '<div class="exam-title"><span class="mono small muted">BÀI KIỂM TRA</span><b>' + UI.esc(st.exam.title) + '</b></div>' +
-        '<div class="timer" id="timer" role="timer" aria-live="off">--:--</div>' +
+      '<header class="exam-bar"><div class="exam-bar-in">' +
+        '<div class="exam-title"><span class="mono small muted">BÀI KIỂM TRA · ' + qs.length + ' CÂU</span><b>' + UI.esc(st.exam.title) + '</b></div>' +
+        '<div class="timer" role="timer" aria-live="off"><span class="timer-ico" aria-hidden="true">⏱</span><span id="timer">--:--</span></div>' +
         '<div class="exam-bar-right">' +
           '<span class="save-state" id="save-state"></span>' +
           '<button class="btn btn--pink btn--small" data-submit>Nộp bài</button>' +
         '</div>' +
-      '</header>' +
+      '</div><div class="exam-progress"><i id="exam-progress"></i></div></header>' +
       '<div class="exam-body">' +
         '<main class="exam-main">' + questionsHtml +
           '<div class="exam-end"><p class="muted">Hết đề ✿</p><button class="btn btn--pink" data-submit>Nộp bài</button></div>' +
@@ -246,8 +250,10 @@ Exam.render = function () {
   UI.$$('.q-figure img').forEach(function (img) { img.addEventListener('click', function () { UI.lightbox(img.src); }); });
 
   Images.hydrate(document);
+  Exam.st.current = 0;
   Exam.renderPalette();
   Exam.renderSaveState();
+  Exam.watchCurrent();
 };
 
 Exam.renderPalette = function () {
@@ -278,6 +284,29 @@ Exam.renderPalette = function () {
   });
   const fab = UI.$('#palette-fab');
   if (fab) fab.innerHTML = '▦ Câu hỏi <b>' + done + '/' + qs.length + '</b>';
+  const bar = UI.$('#exam-progress');
+  if (bar) bar.style.width = (qs.length ? done / qs.length * 100 : 0) + '%';
+  Exam.markCurrent();
+};
+
+/** Tô viền ô số của câu đang hiện trên màn hình. */
+Exam.markCurrent = function () {
+  const i = Exam.st ? Exam.st.current : -1;
+  UI.$$('.pal').forEach(function (b) { b.classList.toggle('is-current', Number(b.getAttribute('data-go')) === i); });
+};
+
+Exam.watchCurrent = function () {
+  if (!('IntersectionObserver' in window)) return;
+  const seen = {};
+  const io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { seen[e.target.getAttribute('data-i')] = e.isIntersecting ? e.intersectionRect.top : null; });
+    let best = null, top = Infinity;
+    Object.keys(seen).forEach(function (k) { if (seen[k] !== null && seen[k] < top) { top = seen[k]; best = Number(k); } });
+    if (best !== null && Exam.st && Exam.st.current !== best) { Exam.st.current = best; Exam.markCurrent(); }
+  }, { rootMargin: '-90px 0px -45% 0px' });
+  UI.$$('.eq').forEach(function (s) { io.observe(s); });
+  Exam._io && Exam._io.disconnect();
+  Exam._io = io;
 };
 
 /* ---------------- Trả lời & lưu ---------------- */
@@ -348,7 +377,7 @@ Exam.tick = function () {
   const el = UI.$('#timer');
   if (el) {
     el.textContent = Exam.fmt(left);
-    el.classList.toggle('is-warn', left <= Exam.WARN_5);
+    el.parentNode.classList.toggle('is-warn', left <= Exam.WARN_5);
   }
 
   if (left <= Exam.WARN_1 && left > 0 && !Exam.flag('w1')) {
